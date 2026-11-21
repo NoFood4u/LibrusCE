@@ -1,0 +1,42 @@
+[package]
+# Do not change the name of this crate.
+name = "hub"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+# `lib` is required for non-library targets,
+# such as tests and benchmarks.
+# `cdylib` is for Linux, Android, Windows, and web.
+# `staticlib` is for iOS and macOS.
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+wildcard_imports = "deny"
+
+[dependencies]
+librus-client = { git = "https://github.com/NoFood4u/librus-api.git", features = ["file-store"] }
+rinf = "8.10.1"
+serde = { version = "=1.0.219", features = ["derive"] }
+tokio = { version = "1.45.0", features = ["fs", "rt", "macros", "time", "rt-multi-thread"] }
+async-trait = "0.1.87"
+confy = { version = "2.0.0", features = ["yaml_conf"], default-features = false }
+chrono = "0.4.45"
+reqwest = { version = "0.13", default-features = false, features = [
+  "json",
+  "form",
+  "query",
+  "cookies",
+  "multipart",
+  "stream",
+  "rustls",
+  "native-tls-vendored"
+] }
+bytes = "1"
+futures = "0.3"
+
+# Uncomment below to target the web.
+# tokio_with_wasm = { version = "0.8.5", features = ["rt", "macros", "time"] }
+# wasm-bindgen = "0.2.100"
