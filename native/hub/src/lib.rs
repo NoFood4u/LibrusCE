@@ -27,7 +27,10 @@ write_interface!();
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    static GLOBAL_API: GlobalApi = Mutex::const_new(None);
+    static GLOBAL_API: GlobalApi = Mutex::const_new(Api {
+        handle: None,
+        last_used: None,
+    });
     static GLOBAL_CONFIG: GlobalConfig = Mutex::const_new(DEFAULT_CONFIG);
 
     if let Err(e) = errorable_setup(&GLOBAL_CONFIG).await {

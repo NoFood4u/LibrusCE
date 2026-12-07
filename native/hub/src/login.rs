@@ -8,11 +8,19 @@ use rinf::*;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::fmt;
+use std::time::{Duration, SystemTime};
 use tokio::sync::Mutex;
 use tokio::sync::MutexGuard;
 
-pub type GlobalApi = Mutex<Option<SessionHandle>>;
-pub type GlobalApiLock<'a> = MutexGuard<'a, Option<SessionHandle>>;
+pub type GlobalApi = Mutex<Api>;
+pub type GlobalApiLock<'a> = MutexGuard<'a, Api>;
+pub struct Api {
+    pub handle: Option<SessionHandle>,
+    pub last_used: Option<SystemTime>,
+}
+
+// Tak naprawde nie wiem jak długo żyją sesje librusa ale 1 godzina to racjonalny wybór
+const SESSION_LIFETIME: Duration = Duration::from_hours(1);
 
 pub async fn with_api<T: Send, F>(
     global_api: &GlobalApi,
@@ -24,14 +32,21 @@ where
 {
     let mut api_lock = global_api.lock().await;
 
-    if let Some(api) = &*api_lock {
-        return Ok(function(api).await);
+    if let Some(last_used) = api_lock.last_used
+        && last_used.elapsed()? < SESSION_LIFETIME
+    {
+        api_lock.last_used = Some(SystemTime::now());
+        if let Some(handle) = &api_lock.handle {
+            return Ok(function(handle).await);
+        }
+    } else {
+        api_lock.last_used = Some(SystemTime::now());
     }
 
     login(&mut api_lock, &global_config, None, None).await?;
 
-    if let Some(api) = &*api_lock {
-        return Ok(function(api).await);
+    if let Some(handle) = &api_lock.handle {
+        return Ok(function(handle).await);
     }
 
     error("Nie udało się zalogować (•̥̥̥д•̥̥̥)");
@@ -55,7 +70,7 @@ pub async fn login(
 
     match LibrusClient::login(Credentials::new(login.clone(), password.clone())).await {
         Ok((new_api, _)) => {
-            **api_lock = Some(new_api);
+            (**api_lock).handle = Some(new_api);
             config.login = login.clone();
             config.password = password.clone();
             config.save().await?;
@@ -105,7 +120,7 @@ pub async fn update_logout(
 
     {
         let mut api = global_api.lock().await;
-        *api = None;
+        (*api).handle = None;
     }
 
     Ok(config.make_output())
